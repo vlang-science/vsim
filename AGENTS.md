@@ -9,7 +9,7 @@ before modifying code.
 
 ## 1. Purpose and Ecosystem Boundary
 
-`vsim` (`v.mod`: `v0.1.0`, `dependencies: ['vsl@v0.2.0-beta.6', 'vtl@v0.2.0-beta.6']`) is the
+`vsim` (`v.mod`: `v0.1.0`, `dependencies: ['vsl@v0.2.0-beta.7', 'vtl@v0.2.0-beta.7']`) is the
 **Physics, Robotics, Control, and Reinforcement Learning Simulator** in Vlang Science.
 
 - Reuse `vsl.la` (`Matrix[f64]`, `den_solve`, `matrix_matrix_mul`, `matrix_vector_mul`),

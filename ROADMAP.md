@@ -5,7 +5,7 @@
 > or `Part of #n`) outside HTML comments in the PR description. See [`AGENTS.md`](AGENTS.md) and
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-`vsim` (`v.mod`: `v0.1.0`, `dependencies: ['vsl@v0.2.0-beta.6', 'vtl@v0.2.0-beta.6']`) is the
+`vsim` (`v.mod`: `v0.1.0`, `dependencies: ['vsl@v0.2.0-beta.7', 'vtl@v0.2.0-beta.7']`) is the
 Vlang Science physics, robotics, control, and RL simulation library.
 
 ---
