@@ -1,0 +1,35 @@
+name: 🚀 Feature Request
+description: Suggest a new physics, robotics, control, RL, or safety feature for VSIM
+title: "(short issue description)"
+labels: [feature-request]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the feature
+      description: A clear and concise description of the proposed capability and target package (`physics/`, `control/`, `rl/`, `safety/`).
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use Case & Safety Constraints
+      description: Why is this needed, and how does it respect `DeploymentMode.simulation_only` and `SafetyInterlock`?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Design
+      description: Sketch public V APIs reusing `vsl` (`la`, `ode`) and `vtl` (`Tensor`) where appropriate.
+    validations:
+      required: false
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: Acknowledgements
+      options:
+        - label: I aligned this scope with `AGENTS.md` and `docs/ARCHITECTURE.md`
+          required: true
+        - label: I may be able to implement this feature request
+          required: false
