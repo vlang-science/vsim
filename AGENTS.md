@@ -30,8 +30,9 @@ before modifying code.
 | `safety/` | `SafetyInterlock`, `SafetyLimits`, `ValidationCertificate`, paired hardware gate `_d_` / `_notd_` files | Simulation-only by default |
 | `examples/` | Standalone runnable `main.v` programs + `examples/README.md` | Compiled & executed by `bin/test` |
 | `benchmarks/` | Reproducible `-prod` `taskset -c 0` step-rate benchmarks vs Python/NumPy | Warm-up outside timing loops |
+| `assets/` | Transparent SVG & PNG brand logos (`vsim-logo.{svg,png}`) | QA-verified on light & dark themes |
 | `bin/`, `tools/`, `.github/` | Sequential runner (`bin/test`), `audit_public_docs.py`, Danger.js, templates, workflows | |
-| `docs/` | Architecture guide (`docs/ARCHITECTURE.md`) | |
+| `docs/` | Architecture guide (`docs/ARCHITECTURE.md`) and ADRs (`docs/adr/`) | |
 
 Do **not** introduce new top-level directories or `*/v.mod` submodules without updating this map,
 `docs/ARCHITECTURE.md`, and `knownTopLevelDirs` in `.github/danger/danger-core.mjs`.
