@@ -1,24 +1,42 @@
 <div align="center">
+  <p>
+    <img
+      width="188"
+      height="188"
+      src="assets/vsim-logo.svg"
+      alt="VSIM physics, robotics, control, and RL simulator logo"
+    >
+  </p>
   <h1>VSIM — V Physics, Robotics, Control & RL Simulator</h1>
 
 [Vlang Science](https://github.com/vlang-science) |
 [vlang.io](https://vlang.io) |
+[Portal](https://vlang-science.github.io/vsim/) |
+[Project #8](https://github.com/orgs/vlang-science/projects/8) |
 [Architecture](./docs/ARCHITECTURE.md) |
 [Roadmap](./ROADMAP.md) |
 [Examples](./examples/) |
 [Benchmarks](./benchmarks/) |
-[Security](./SECURITY.md)
+[Security](./SECURITY.md) |
+[Contributing](./CONTRIBUTING.md)
 
 [![VSIM CI][cibadge]][ciurl]
 [![V Lint][lintbadge]][linturl]
 [![Danger PR Policy][dangerbadge]][dangerurl]
+[![Portal][portalbadge]][portalurl]
+[![Project #8][projbadge]][projurl]
 [![License: MIT][licensebadge]][licenseurl]
+![Simulation-Only Default][safetybadge]
+![VSL + VTL Backed][backedbadge]
 
 </div>
 
 High-speed physics, classical & optimal control, Gymnasium-style reinforcement learning, and
 hardware-gated safety verification in V, built on [`vlang-science/vsl`](https://github.com/vlang-science/vsl)
 (`vsl.la`, `vsl.ode`) and [`vlang-science/vtl`](https://github.com/vlang-science/vtl) (`vtl.Tensor[f64]`).
+
+> **Maturity:** `v0.1.0` early verified vertical slice. Strictly simulation-only by default
+> (`DeploymentMode.simulation_only`).
 
 ## Installation
 
@@ -89,7 +107,13 @@ fn main() {
 }
 ```
 
-## Verification & Benchmarks
+## Benchmarks, Examples & Verification
+
+- **4 Runnable Examples:** see [`examples/README.md`](examples/README.md).
+- **Reproducible Single-Core Benchmarks (`taskset -c 0`, `-prod -O3 -fno-lto`):**
+  - `CartPole RK4` (single env): **`1,386,411 steps/s`** (**`17.09x`** faster than NumPy `2.5.5`
+    `81,130 steps/s`).
+  - Full methodology & results: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 ```bash
 ./bin/test
@@ -108,5 +132,11 @@ MIT — see [`LICENSE`](LICENSE).
 [linturl]: https://github.com/vlang-science/vsim/actions/workflows/v-lint.yml
 [dangerbadge]: https://github.com/vlang-science/vsim/actions/workflows/danger.yml/badge.svg
 [dangerurl]: https://github.com/vlang-science/vsim/actions/workflows/danger.yml
+[portalbadge]: https://img.shields.io/badge/Portal-VSIM-F59E0B.svg
+[portalurl]: https://vlang-science.github.io/vsim/
+[projbadge]: https://img.shields.io/badge/Roadmap-Project%20%238-A78BFA.svg
+[projurl]: https://github.com/orgs/vlang-science/projects/8
 [licensebadge]: https://img.shields.io/badge/License-MIT-blue.svg
 [licenseurl]: LICENSE
+[safetybadge]: https://img.shields.io/badge/Safety-Simulation%20Only%20Default-10B981.svg
+[backedbadge]: https://img.shields.io/badge/Backed%20by-VSL%20%2B%20VTL-027d9c.svg

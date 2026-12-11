@@ -2,6 +2,7 @@ export const VSIM_DANGER_CONFIG = {
 	repoName: 'vlang-science/vsim',
 	knownTopLevelDirs: [
 		'.github',
+		'assets',
 		'benchmarks',
 		'bin',
 		'control',
