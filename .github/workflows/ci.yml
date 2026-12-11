@@ -89,19 +89,17 @@ jobs:
           persist-credentials: false
           path: vsim
 
-      - name: Checkout VSL dependency (v0.2.0-beta.6)
+      - name: Checkout VSL dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: vlang-science/vsl
-          ref: v0.2.0-beta.6
           persist-credentials: false
           path: vsl
 
-      - name: Checkout VTL dependency (v0.2.0-beta.6)
+      - name: Checkout VTL dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: vlang-science/vtl
-          ref: v0.2.0-beta.6
           persist-credentials: false
           path: vtl
 
