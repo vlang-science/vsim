@@ -44,7 +44,7 @@ hardware-gated safety verification in V, built on [`vlang-science/vsl`](https://
 v install https://github.com/vlang-science/vsim
 ```
 
-`v.mod` (`v0.1.0`) declares `dependencies: ['vsl@v0.2.0-beta.6', 'vtl@v0.2.0-beta.6']`.
+`v.mod` (`v0.1.0`) declares `dependencies: ['vsl@v0.2.0-beta.7', 'vtl@v0.2.0-beta.7']`.
 
 ## Packages
 
