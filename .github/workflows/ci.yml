@@ -120,11 +120,10 @@ jobs:
           cd ~/.vmodules
           "$HOME/.vmodules/vsim/bin/test" ${{ matrix.flags }}
 
-      - name: Run benchmark smoke vs NumPy
+      - name: Run benchmark smoke
         if: matrix.mode == 'default'
         run: |
-          python3 -m pip install --quiet numpy
-          CI=true python3 "$HOME/.vmodules/vsim/benchmarks/run_benchmarks.py"
+          CI=true v run "$HOME/.vmodules/vsim/benchmarks/run_benchmarks.vsh"
 
   ci-gate:
     name: CI Gate

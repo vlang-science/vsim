@@ -3,7 +3,7 @@
 Measured on `x86_64` (`AMD Ryzen 9 5900X`, `taskset -c 0`, `OPENBLAS_NUM_THREADS=1`,
 `OMP_NUM_THREADS=1`, `VJOBS=1`), V `0.5.3` (`2ff4c3d`,
 `-prod -no-prod-options -cc gcc -cflags -O3 -cflags -fno-lto`)
-vs `Python 3.14.10` / `NumPy 2.5.5` via `python3 benchmarks/run_benchmarks.py`.
+vs `Python 3.14.10` / `NumPy 2.5.5` via `v run benchmarks/run_benchmarks.vsh`.
 
 | Workload | VSIM (`-prod`) | NumPy `2.5.5` | Relative Speedup | Notes |
 |---|---|---|---|---|

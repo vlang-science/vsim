@@ -7,7 +7,7 @@ against a Python/NumPy CartPole RK4 baseline.
 ## Running
 
 ```bash
-python3 benchmarks/run_benchmarks.py
+v run benchmarks/run_benchmarks.vsh
 ```
 
 Or compile and run the V benchmark binary directly from `~/.vmodules`:

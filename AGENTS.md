@@ -31,7 +31,7 @@ before modifying code.
 | `examples/` | Standalone runnable `main.v` programs + `examples/README.md` | Compiled & executed by `bin/test` |
 | `benchmarks/` | Reproducible `-prod` `taskset -c 0` step-rate benchmarks vs Python/NumPy | Warm-up outside timing loops |
 | `assets/` | Transparent SVG & PNG brand logos (`vsim-logo.{svg,png}`) | QA-verified on light & dark themes |
-| `bin/`, `tools/`, `.github/` | Sequential runner (`bin/test`), `audit_public_docs.py`, Danger.js, templates, workflows | |
+| `bin/`, `tools/`, `.github/` | Sequential runner (`bin/test`), `audit_public_docs.vsh`, Danger.js, templates, workflows | |
 | `docs/` | Architecture guide (`docs/ARCHITECTURE.md`) and ADRs (`docs/adr/`) | |
 
 Do **not** introduce new top-level directories or `*/v.mod` submodules without updating this map,
@@ -58,7 +58,7 @@ processes (`pgrep -a -x v || true`), wrapped in `flock` + `systemd-run`:
 
 ```bash
 ./vsim/bin/test
-python3 vsim/tools/audit_public_docs.py --root vsim --summary
+v run vsim/tools/audit_public_docs.vsh --root vsim --summary
 node --test vsim/.github/danger/dangerfile.test.mjs
-python3 vsim/benchmarks/run_benchmarks.py
+v run vsim/benchmarks/run_benchmarks.vsh
 ```

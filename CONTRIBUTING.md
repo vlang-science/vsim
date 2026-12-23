@@ -40,7 +40,7 @@ Before creating any file, read [`AGENTS.md`](AGENTS.md),
   above it (skipping `@[...]` attributes):
 
 ```bash
-python3 tools/audit_public_docs.py --summary
+v run tools/audit_public_docs.vsh --summary
 # Must print: missing_public_docs=0
 ```
 
@@ -61,6 +61,6 @@ flock /tmp/vlang_science_v.lock systemd-run --user --scope --quiet \
   /usr/bin/env VJOBS=1 VMODULES="$HOME/.vmodules" \
   v -no-parallel -cc gcc test ./vsim/physics
 
-python3 tools/audit_public_docs.py --summary
+v run tools/audit_public_docs.vsh --summary
 node --test .github/danger/dangerfile.test.mjs
 ```
