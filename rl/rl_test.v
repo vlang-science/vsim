@@ -88,3 +88,37 @@ fn test_planar_arm_reach_env_steps() {
 	assert res.observation.len == 6
 	assert math.is_finite(res.reward)
 }
+
+fn test_batch_env_parallel_stepping_matches_single_envs() {
+	num_envs := 32
+	mut batch := new_batch_cartpole(num_envs, CartPoleConfig{})!
+	obs_t := batch.reset_all(123)!
+	assert obs_t.shape == [num_envs, 4]
+
+	mut singles := []CartPoleEnv{cap: num_envs}
+	for i in 0 .. num_envs {
+		mut e := new_cartpole_env(CartPoleConfig{})!
+		s_obs := e.reset(u64(123) + u64(i) * u64(1000003))!
+		for j in 0 .. 4 {
+			assert math.abs(obs_t.get([i, j]) - s_obs[j]) < 1e-15
+		}
+		singles << e
+	}
+
+	mut act_arr := []f64{len: num_envs, init: f64(index % 2)}
+	acts := vtl.from_array(act_arr, [num_envs])!
+	for _ in 0 .. 5 {
+		res := batch.step_batch(acts)!
+		for i in 0 .. num_envs {
+			sr := singles[i].step([act_arr[i]])!
+			assert math.abs(res.rewards.get([i]) - sr.reward) < 1e-15
+			assert res.terminated[i] == sr.terminated
+			assert res.truncated[i] == sr.truncated
+			if !sr.terminated && !sr.truncated {
+				for j in 0 .. 4 {
+					assert math.abs(res.observations.get([i, j]) - sr.observation[j]) < 1e-15
+				}
+			}
+		}
+	}
+}

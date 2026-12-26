@@ -159,3 +159,43 @@ fn test_rigid_body_2d_and_3d_conservation() {
 	assert d3_1.linear_momentum.sub(d3_0.linear_momentum).norm() < 1e-12
 	assert d3_1.angular_momentum.sub(d3_0.angular_momentum).norm() < 1e-9
 }
+
+fn test_rk4_simd_matches_scalar_across_tail_lengths() {
+	for n in [1, 3, 4, 5, 7, 8, 13, 17] {
+		mut state := []f64{len: n}
+		for i in 0 .. n {
+			state[i] = f64(i + 1) * 0.25 - 0.5
+		}
+		deriv := fn (_ f64, s []f64) ![]f64 {
+			mut d := []f64{len: s.len}
+			for i in 0 .. s.len {
+				d[i] = -0.3 * s[i] + 0.1 * f64(i % 3)
+			}
+			return d
+		}
+		dt := 0.02
+		actual := rk4_step(state, 0.0, dt, deriv)!
+
+		// Reference scalar RK4
+		k1 := deriv(0.0, state)!
+		mut s2 := []f64{len: n}
+		for i in 0 .. n {
+			s2[i] = state[i] + 0.5 * dt * k1[i]
+		}
+		k2 := deriv(0.5 * dt, s2)!
+		mut s3 := []f64{len: n}
+		for i in 0 .. n {
+			s3[i] = state[i] + 0.5 * dt * k2[i]
+		}
+		k3 := deriv(0.5 * dt, s3)!
+		mut s4 := []f64{len: n}
+		for i in 0 .. n {
+			s4[i] = state[i] + dt * k3[i]
+		}
+		k4 := deriv(dt, s4)!
+		for i in 0 .. n {
+			expected := state[i] + (dt / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i])
+			assert math.abs(actual[i] - expected) < 1e-14
+		}
+	}
+}
