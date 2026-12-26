@@ -3,7 +3,7 @@ module safety
 import crypto.sha256
 import math
 import time
-import x.json2
+import json2
 import vsim.rl
 
 // DeploymentMode enforces simulation-only execution by default.
@@ -123,7 +123,7 @@ fn compute_certificate_checksum(c ValidationCertificate) string {
 	return sha256.hexhash(payload)
 }
 
-// encode_json serializes a `ValidationCertificate` using V stdlib `x.json2`.
+// encode_json serializes a `ValidationCertificate` using V stdlib `json2`.
 pub fn (c ValidationCertificate) encode_json() string {
 	return json2.encode(c)
 }
@@ -131,7 +131,7 @@ pub fn (c ValidationCertificate) encode_json() string {
 // verify_certificate validates integrity, pass status, coverage, and safety envelope compliance.
 pub fn verify_certificate(cert ValidationCertificate, limits SafetyLimits) ! {
 	limits.validate()!
-	if cert.certificate_id.len == 0 || cert.controller_name.len == 0 || cert.environment_name.len == 0 {
+	if cert.certificate_id == '' || cert.controller_name == '' || cert.environment_name == '' {
 		return error('safety: ValidationCertificate is missing required metadata')
 	}
 	if !cert.passed {
@@ -256,7 +256,7 @@ pub type PolicyFn = fn (obs []f64) ![]f64
 // a checksummed `ValidationCertificate` attesting pass/fail status.
 pub fn verify_cartpole_envelope(controller_name string, policy PolicyFn, limits SafetyLimits, episodes int, steps_per_episode int, base_seed u64) !ValidationCertificate {
 	limits.validate()!
-	if controller_name.len == 0 || episodes <= 0 || steps_per_episode <= 0 {
+	if controller_name == '' || episodes <= 0 || steps_per_episode <= 0 {
 		return error('safety: invalid verification parameters')
 	}
 	if limits.pos_min.len != 2 || limits.torque_max.len != 1 {

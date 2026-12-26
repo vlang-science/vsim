@@ -1,6 +1,7 @@
 module physics
 
 import math
+import simd
 import vsl.ode
 
 // IntegratorKind selects the fixed-step numerical integration scheme.
@@ -27,6 +28,41 @@ pub fn validate_step_inputs(state []f64, dt f64) ! {
 	}
 }
 
+@[direct_array_access]
+fn rk4_stage_f64(mut dst []f64, state []f64, k []f64, scale f64) {
+	n := state.len
+	s_vec := simd.splat_f64x4(scale)
+	mut i := 0
+	for ; i + 4 <= n; i += 4 {
+		st := simd.load_f64x4_at(state, i)
+		kv := simd.load_f64x4_at(k, i)
+		kv.mul_add(s_vec, st).store_at(mut dst, i)
+	}
+	for ; i < n; i++ {
+		dst[i] = state[i] + scale * k[i]
+	}
+}
+
+@[direct_array_access]
+fn rk4_combine_f64(mut dst []f64, state []f64, k1 []f64, k2 []f64, k3 []f64, k4 []f64, h6 f64) {
+	n := state.len
+	two := simd.splat_f64x4(2.0)
+	h6_vec := simd.splat_f64x4(h6)
+	mut i := 0
+	for ; i + 4 <= n; i += 4 {
+		st := simd.load_f64x4_at(state, i)
+		v1 := simd.load_f64x4_at(k1, i)
+		v2 := simd.load_f64x4_at(k2, i)
+		v3 := simd.load_f64x4_at(k3, i)
+		v4 := simd.load_f64x4_at(k4, i)
+		sum_k := v1 + (v2 + v3) * two + v4
+		sum_k.mul_add(h6_vec, st).store_at(mut dst, i)
+	}
+	for ; i < n; i++ {
+		dst[i] = state[i] + h6 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i])
+	}
+}
+
 // rk4_step advances `state` from `t` to `t + dt` using classic 4th-order Runge-Kutta.
 pub fn rk4_step(state []f64, t f64, dt f64, deriv DerivFn) ![]f64 {
 	validate_step_inputs(state, dt)!
@@ -40,39 +76,32 @@ pub fn rk4_step(state []f64, t f64, dt f64, deriv DerivFn) ![]f64 {
 	}
 
 	mut s2 := []f64{len: n}
-	for i in 0 .. n {
-		s2[i] = state[i] + 0.5 * dt * k1[i]
-	}
+	rk4_stage_f64(mut s2, state, k1, 0.5 * dt)
 	k2 := deriv(t + 0.5 * dt, s2)!
 	if k2.len != n {
 		return error('physics: derivative dimension mismatch in k2')
 	}
 
 	mut s3 := []f64{len: n}
-	for i in 0 .. n {
-		s3[i] = state[i] + 0.5 * dt * k2[i]
-	}
+	rk4_stage_f64(mut s3, state, k2, 0.5 * dt)
 	k3 := deriv(t + 0.5 * dt, s3)!
 	if k3.len != n {
 		return error('physics: derivative dimension mismatch in k3')
 	}
 
 	mut s4 := []f64{len: n}
-	for i in 0 .. n {
-		s4[i] = state[i] + dt * k3[i]
-	}
+	rk4_stage_f64(mut s4, state, k3, dt)
 	k4 := deriv(t + dt, s4)!
 	if k4.len != n {
 		return error('physics: derivative dimension mismatch in k4')
 	}
 
 	mut next := []f64{len: n}
-	for i in 0 .. n {
-		val := state[i] + (dt / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i])
+	rk4_combine_f64(mut next, state, k1, k2, k3, k4, dt / 6.0)
+	for val in next {
 		if !math.is_finite(val) {
 			return error('physics: rk4_step produced non-finite state')
 		}
-		next[i] = val
 	}
 	return next
 }
