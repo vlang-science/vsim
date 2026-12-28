@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Added
 - Organization standards parity: transparent vector SVG/PNG logo (`assets/vsim-logo.svg`),
   Portal/Project #8/safety badges, `CITATION.cff`, `CODE_OF_CONDUCT.md`, `Makefile`,
   `docs/adr/`, `benchmarks/RESULTS.md`, linter configs, Dependabot, MegaLinter, and path-filtered
   `CI Gate` / `V Lint Gate` workflows.
+- Formal safety interlock proofs using `x.verify`.
+
+### Changed
+- Upgraded toolchain to V `0.5.3` master (`d339825c96`), adopting `vlib/simd` and
+  `sync.parallel_for`.
+- Migrated repository tooling scripts to V (`.vsh`).
+- Bumped `vsl` and `vtl` dependency pins to `v0.2.0-beta.7`.
 
 ## [0.1.0] - 2026-12-11
 
