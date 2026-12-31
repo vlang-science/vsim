@@ -5,10 +5,10 @@ import rand.pcg32
 import vtl
 import vsim.physics
 
-// SoABatchCartPole is a Blood-inspired Structure-of-Arrays (SoA) vectorized
-// CartPole batch environment. State coordinates live in contiguous `[]f64`
-// columns and all output buffers are pre-allocated once, eliminating per-step
-// heap allocations and AoS pointer chasing.
+// SoABatchCartPole is a Structure-of-Arrays (SoA) vectorized CartPole batch
+// environment. State coordinates live in contiguous `[]f64` columns and all
+// output buffers are pre-allocated once, eliminating per-step heap allocations
+// and AoS pointer chasing.
 pub struct SoABatchCartPole {
 pub:
 	num_envs int
@@ -111,25 +111,140 @@ pub fn (mut b SoABatchCartPole) reset_all(base_seed u64) !&vtl.Tensor[f64] {
 }
 
 @[inline]
-fn soa_cartpole_deriv(mc f64, mp f64, len f64, g f64, force f64, v f64, th f64, w f64) (f64, f64, f64, f64) {
-	mt := mc + mp
+fn soa_cartpole_accel(inv_mt f64, mp_len f64, mp_inv_mt f64, len f64, g f64, force f64, th f64, w f64) (f64, f64) {
 	sin_t := math.sin(th)
 	cos_t := math.cos(th)
-	temp := (force + mp * len * w * w * sin_t) / mt
-	denom := len * (1.0 - (mp * cos_t * cos_t) / mt)
+	temp := (force + mp_len * w * w * sin_t) * inv_mt
+	denom := len * (1.0 - mp_inv_mt * cos_t * cos_t)
 	theta_dd := (g * sin_t - cos_t * temp) / denom
-	x_dd := temp - (mp * len * theta_dd * cos_t) / mt
-	return v, x_dd, w, theta_dd
+	x_dd := temp - (mp_len * theta_dd * cos_t) * inv_mt
+	return x_dd, theta_dd
+}
+
+@[direct_array_access; inline]
+fn (mut b SoABatchCartPole) step_env_rk4(i int, act f64, dt f64, half_dt f64, h6 f64, inv_mt f64, mp_len f64, mp_inv_mt f64, len f64, g f64, force_mag f64, x_thresh f64, th_thresh f64, max_steps int, continuous bool) {
+	force := if continuous {
+		math.max(-1.0, math.min(1.0, act)) * force_mag
+	} else if act >= 0.5 {
+		force_mag
+	} else {
+		-force_mag
+	}
+	x0 := b.x[i]
+	v0 := b.x_dot[i]
+	th0 := b.theta[i]
+	w0 := b.theta_dot[i]
+
+	k1v, k1w := soa_cartpole_accel(inv_mt, mp_len, mp_inv_mt, len, g, force, th0, w0)
+	v2 := v0 + half_dt * k1v
+	k2v, k2w := soa_cartpole_accel(inv_mt, mp_len, mp_inv_mt, len, g, force, th0 + half_dt * w0,
+		w0 + half_dt * k1w)
+	v3 := v0 + half_dt * k2v
+	th3 := th0 + half_dt * (w0 + half_dt * k1w)
+	w3 := w0 + half_dt * k2w
+	k3v, k3w := soa_cartpole_accel(inv_mt, mp_len, mp_inv_mt, len, g, force, th3, w3)
+	v4 := v0 + dt * k3v
+	th4 := th0 + dt * w3
+	w4 := w0 + dt * k3w
+	k4v, k4w := soa_cartpole_accel(inv_mt, mp_len, mp_inv_mt, len, g, force, th4, w4)
+
+	nx := x0 + h6 * (v0 + 2.0 * v2 + 2.0 * v3 + v4)
+	nv := v0 + h6 * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
+	nth := th0 + h6 * (w0 + 2.0 * (w0 + half_dt * k1w) + 2.0 * w3 + w4)
+	nw := w0 + h6 * (k1w + 2.0 * k2w + 2.0 * k3w + k4w)
+
+	next_step := b.steps[i] + 1
+	b.steps[i] = next_step
+	b.t[i] += dt
+	term := math.abs(nx) > x_thresh || math.abs(nth) > th_thresh
+	trunc := !term && next_step >= max_steps
+	b.terminated[i] = term
+	b.truncated[i] = trunc
+	b.rewards.data.data[i] = if term { 0.0 } else { 1.0 }
+
+	if term || trunc {
+		b.reset_counts[i]++
+		next_seed := b.base_seed + u64(i) * u64(1000003) + b.reset_counts[i] * u64(7919)
+		b.reset_env(i, next_seed)
+		return
+	}
+	b.x[i] = nx
+	b.x_dot[i] = nv
+	b.theta[i] = nth
+	b.theta_dot[i] = nw
+	obs_base := i * 4
+	b.observations.data.data[obs_base] = nx
+	b.observations.data.data[obs_base + 1] = nv
+	b.observations.data.data[obs_base + 2] = nth
+	b.observations.data.data[obs_base + 3] = nw
+}
+
+@[direct_array_access; inline]
+fn (mut b SoABatchCartPole) step_env_euler(i int, act f64, dt f64, inv_mt f64, mp_len f64, mp_inv_mt f64, len f64, g f64, force_mag f64, x_thresh f64, th_thresh f64, max_steps int, continuous bool) {
+	force := if continuous {
+		math.max(-1.0, math.min(1.0, act)) * force_mag
+	} else if act >= 0.5 {
+		force_mag
+	} else {
+		-force_mag
+	}
+	x0 := b.x[i]
+	v0 := b.x_dot[i]
+	th0 := b.theta[i]
+	w0 := b.theta_dot[i]
+
+	x_dd, th_dd := soa_cartpole_accel(inv_mt, mp_len, mp_inv_mt, len, g, force, th0, w0)
+	nv := v0 + dt * x_dd
+	nw := w0 + dt * th_dd
+	nx := x0 + dt * nv
+	nth := th0 + dt * nw
+
+	next_step := b.steps[i] + 1
+	b.steps[i] = next_step
+	b.t[i] += dt
+	term := math.abs(nx) > x_thresh || math.abs(nth) > th_thresh
+	trunc := !term && next_step >= max_steps
+	b.terminated[i] = term
+	b.truncated[i] = trunc
+	b.rewards.data.data[i] = if term { 0.0 } else { 1.0 }
+
+	if term || trunc {
+		b.reset_counts[i]++
+		next_seed := b.base_seed + u64(i) * u64(1000003) + b.reset_counts[i] * u64(7919)
+		b.reset_env(i, next_seed)
+		return
+	}
+	b.x[i] = nx
+	b.x_dot[i] = nv
+	b.theta[i] = nth
+	b.theta_dot[i] = nw
+	obs_base := i * 4
+	b.observations.data.data[obs_base] = nx
+	b.observations.data.data[obs_base + 1] = nv
+	b.observations.data.data[obs_base + 2] = nth
+	b.observations.data.data[obs_base + 3] = nw
 }
 
 // step_soa advances every environment in-place from a flat `actions` slice of
-// length `num_envs` without performing any heap allocations.
+// length `num_envs` using a 4-wide unrolled SoA kernel with zero heap allocations.
 @[direct_array_access]
 pub fn (mut b SoABatchCartPole) step_soa(actions []f64) !BatchStepResult {
 	if actions.len != b.num_envs {
 		return error('rl: SoABatchCartPole actions length ${actions.len} does not match num_envs ${b.num_envs}')
 	}
 	n := b.num_envs
+	// Fast finite validation with zero branches on valid inputs.
+	mut act_sum := 0.0
+	for i in 0 .. n {
+		act_sum += actions[i]
+	}
+	if !math.is_finite(act_sum) {
+		for a in actions {
+			if !math.is_finite(a) {
+				return error('rl: SoABatchCartPole expects finite actions')
+			}
+		}
+	}
 	dt := b.cfg.dt
 	half_dt := 0.5 * dt
 	h6 := dt / 6.0
@@ -139,76 +254,43 @@ pub fn (mut b SoABatchCartPole) step_soa(actions []f64) !BatchStepResult {
 	max_steps := b.cfg.max_episode_steps
 	continuous := b.cfg.continuous_action
 	use_rk4 := b.cfg.integrator == physics.IntegratorKind.rk4
-	mc := b.mc
-	mp := b.mp
+	inv_mt := 1.0 / (b.mc + b.mp)
+	mp_len := b.mp * b.length
+	mp_inv_mt := b.mp * inv_mt
 	len := b.length
 	g := b.gravity
 
-	for i in 0 .. n {
-		act := actions[i]
-		if !math.is_finite(act) {
-			return error('rl: SoABatchCartPole expects finite actions')
+	if use_rk4 {
+		mut i := 0
+		for ; i + 4 <= n; i += 4 {
+			b.step_env_rk4(i, actions[i], dt, half_dt, h6, inv_mt, mp_len, mp_inv_mt,
+				len, g, force_mag, x_thresh, th_thresh, max_steps, continuous)
+			b.step_env_rk4(i + 1, actions[i + 1], dt, half_dt, h6, inv_mt, mp_len, mp_inv_mt,
+				len, g, force_mag, x_thresh, th_thresh, max_steps, continuous)
+			b.step_env_rk4(i + 2, actions[i + 2], dt, half_dt, h6, inv_mt, mp_len, mp_inv_mt,
+				len, g, force_mag, x_thresh, th_thresh, max_steps, continuous)
+			b.step_env_rk4(i + 3, actions[i + 3], dt, half_dt, h6, inv_mt, mp_len, mp_inv_mt,
+				len, g, force_mag, x_thresh, th_thresh, max_steps, continuous)
 		}
-		force := if continuous {
-			math.max(-1.0, math.min(1.0, act)) * force_mag
-		} else if act >= 0.5 {
-			force_mag
-		} else {
-			-force_mag
+		for ; i < n; i++ {
+			b.step_env_rk4(i, actions[i], dt, half_dt, h6, inv_mt, mp_len, mp_inv_mt,
+				len, g, force_mag, x_thresh, th_thresh, max_steps, continuous)
 		}
-		x0 := b.x[i]
-		v0 := b.x_dot[i]
-		th0 := b.theta[i]
-		w0 := b.theta_dot[i]
-
-		mut nx := 0.0
-		mut nv := 0.0
-		mut nth := 0.0
-		mut nw := 0.0
-		if use_rk4 {
-			k1x, k1v, k1th, k1w := soa_cartpole_deriv(mc, mp, len, g, force, v0, th0,
-				w0)
-			k2x, k2v, k2th, k2w := soa_cartpole_deriv(mc, mp, len, g, force, v0 + half_dt * k1v,
-				th0 + half_dt * k1th, w0 + half_dt * k1w)
-			k3x, k3v, k3th, k3w := soa_cartpole_deriv(mc, mp, len, g, force, v0 + half_dt * k2v,
-				th0 + half_dt * k2th, w0 + half_dt * k2w)
-			k4x, k4v, k4th, k4w := soa_cartpole_deriv(mc, mp, len, g, force, v0 + dt * k3v,
-				th0 + dt * k3th, w0 + dt * k3w)
-			nx = x0 + h6 * (k1x + 2.0 * k2x + 2.0 * k3x + k4x)
-			nv = v0 + h6 * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
-			nth = th0 + h6 * (k1th + 2.0 * k2th + 2.0 * k3th + k4th)
-			nw = w0 + h6 * (k1w + 2.0 * k2w + 2.0 * k3w + k4w)
-		} else {
-			_, d1v, _, d1w := soa_cartpole_deriv(mc, mp, len, g, force, v0, th0, w0)
-			nv = v0 + dt * d1v
-			nw = w0 + dt * d1w
-			d2x, _, d2th, _ := soa_cartpole_deriv(mc, mp, len, g, force, nv, th0, nw)
-			nx = x0 + dt * d2x
-			nth = th0 + dt * d2th
+	} else {
+		mut i := 0
+		for ; i + 4 <= n; i += 4 {
+			b.step_env_euler(i, actions[i], dt, inv_mt, mp_len, mp_inv_mt, len, g, force_mag,
+				x_thresh, th_thresh, max_steps, continuous)
+			b.step_env_euler(i + 1, actions[i + 1], dt, inv_mt, mp_len, mp_inv_mt, len,
+				g, force_mag, x_thresh, th_thresh, max_steps, continuous)
+			b.step_env_euler(i + 2, actions[i + 2], dt, inv_mt, mp_len, mp_inv_mt, len,
+				g, force_mag, x_thresh, th_thresh, max_steps, continuous)
+			b.step_env_euler(i + 3, actions[i + 3], dt, inv_mt, mp_len, mp_inv_mt, len,
+				g, force_mag, x_thresh, th_thresh, max_steps, continuous)
 		}
-
-		b.steps[i]++
-		b.t[i] += dt
-		term := math.abs(nx) > x_thresh || math.abs(nth) > th_thresh
-		trunc := !term && b.steps[i] >= max_steps
-		b.terminated[i] = term
-		b.truncated[i] = trunc
-		b.rewards.data.data[i] = if term { 0.0 } else { 1.0 }
-
-		if term || trunc {
-			b.reset_counts[i]++
-			next_seed := b.base_seed + u64(i) * u64(1000003) + b.reset_counts[i] * u64(7919)
-			b.reset_env(i, next_seed)
-		} else {
-			b.x[i] = nx
-			b.x_dot[i] = nv
-			b.theta[i] = nth
-			b.theta_dot[i] = nw
-			obs_base := i * 4
-			b.observations.data.data[obs_base] = nx
-			b.observations.data.data[obs_base + 1] = nv
-			b.observations.data.data[obs_base + 2] = nth
-			b.observations.data.data[obs_base + 3] = nw
+		for ; i < n; i++ {
+			b.step_env_euler(i, actions[i], dt, inv_mt, mp_len, mp_inv_mt, len, g, force_mag,
+				x_thresh, th_thresh, max_steps, continuous)
 		}
 	}
 
