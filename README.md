@@ -35,7 +35,7 @@ High-speed physics, classical & optimal control, Gymnasium-style reinforcement l
 hardware-gated safety verification in V, built on [`vlang-science/vsl`](https://github.com/vlang-science/vsl)
 (`vsl.la`, `vsl.ode`) and [`vlang-science/vtl`](https://github.com/vlang-science/vtl) (`vtl.Tensor[f64]`).
 
-> **Maturity:** `v0.1.1` early verified vertical slice. Strictly simulation-only by default
+> **Maturity:** `v0.2.0` early verified vertical slice. Strictly simulation-only by default
 > (`DeploymentMode.simulation_only`).
 
 ## Installation
@@ -44,7 +44,7 @@ hardware-gated safety verification in V, built on [`vlang-science/vsl`](https://
 v install https://github.com/vlang-science/vsim
 ```
 
-`v.mod` (`v0.1.1`) declares `dependencies: ['vsl@v0.2.0-beta.7', 'vtl@v0.2.0-beta.7']`.
+`v.mod` (`v0.2.0`) declares `dependencies: ['vsl@v0.2.0-beta.7', 'vtl@v0.2.0-beta.7']`.
 
 ## Packages
 
