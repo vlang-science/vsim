@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+### Added
+- `physics/` & `rl/`: Added zero-alloc `StepArena`, SoA integrators and systems
+  (`physics/integrators.v`, `physics/systems.v`, `physics/fluid_soa.v`), SoA
+  batched CartPole environment (`rl/soa_batch_env.v`), benchmarks
+  (`benchmarks/soa_bench.v`), and unit tests (#15).
+
+### Performance
+- `rl/soa_batch_env.v`: Precomputed reciprocals to eliminate 12 divisions per
+  RK4 env-step, removed the redundant second derivative evaluation in
+  semi-implicit Euler, added a branchless finite-action fast check, and
+  unrolled both RK4 and Euler loops 4-wide with `@[direct_array_access]` (#16).
+- `rl/batch_env.v`: Backed `BatchEnv` with `SoABatchCartPole` while preserving
+  public fields and deterministic reset/step semantics, reaching 13.09M
+  steps/sec on 64 envs x 4000 RK4 steps (113.9x over the prior 114.9k
+  steps/sec baseline) (#16).
+
 ## [0.1.1] - 2026-12-28
 
 ### Added
