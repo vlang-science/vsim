@@ -63,17 +63,84 @@ pub fn (c CartPole) derivatives(s []f64, force f64) ![]f64 {
 	return [s[1], x_dd, tdot, theta_dd]
 }
 
-// step advances CartPole by `dt` under horizontal cart force `force`.
+@[inline]
+fn cartpole_deriv_4(mc f64, mp f64, length f64, gravity f64, inertia_factor f64, force f64, x_dot f64, theta f64, theta_dot f64) !(f64, f64, f64, f64) {
+	mt := mc + mp
+	sin_t := math.sin(theta)
+	cos_t := math.cos(theta)
+	temp := (force + mp * length * theta_dot * theta_dot * sin_t) / mt
+	denom := length * (inertia_factor - (mp * cos_t * cos_t) / mt)
+	if math.abs(denom) <= 1e-12 {
+		return error('physics: CartPole singular mass matrix denominator')
+	}
+	theta_dd := (gravity * sin_t - cos_t * temp) / denom
+	x_dd := temp - (mp * length * theta_dd * cos_t) / mt
+	return x_dot, x_dd, theta_dot, theta_dd
+}
+
+// step advances CartPole by `dt` under horizontal cart force `force` using
+// zero-allocation scalar/stack integration.
 pub fn (mut c CartPole) step(force f64, dt f64, kind IntegratorKind) ! {
-	s := c.state()
-	deriv := fn [c, force] (_ f64, st []f64) ![]f64 {
-		return c.derivatives(st, force)
+	if !math.is_finite(dt) || dt <= 0.0 {
+		return error('physics: dt must be finite and strictly positive')
 	}
-	next := match kind {
-		.rk4 { rk4_step(s, c.t, dt, deriv)! }
-		.semi_implicit_euler { semi_implicit_euler_step(s, c.t, dt, [0, 2], [1, 3], deriv)! }
+	if !math.is_finite(c.t) {
+		return error('physics: time t must be finite')
 	}
-	c.set_state(next)!
+	if !math.is_finite(force) {
+		return error('physics: CartPole force must be finite')
+	}
+	x0 := c.x
+	v0 := c.x_dot
+	th0 := c.theta
+	w0 := c.theta_dot
+	if !math.is_finite(x0) || !math.is_finite(v0) || !math.is_finite(th0) || !math.is_finite(w0) {
+		return error('physics: state contains non-finite value')
+	}
+	mut nx := 0.0
+	mut nv := 0.0
+	mut nth := 0.0
+	mut nw := 0.0
+	match kind {
+		.rk4 {
+			half_dt := 0.5 * dt
+			k1x, k1v, k1th, k1w := cartpole_deriv_4(c.mc, c.mp, c.length, c.gravity,
+				c.pole_inertia_factor, force, v0, th0, w0)!
+			k2x, k2v, k2th, k2w := cartpole_deriv_4(c.mc, c.mp, c.length, c.gravity,
+				c.pole_inertia_factor, force, v0 + half_dt * k1v, th0 + half_dt * k1th,
+				w0 + half_dt * k1w)!
+			k3x, k3v, k3th, k3w := cartpole_deriv_4(c.mc, c.mp, c.length, c.gravity,
+				c.pole_inertia_factor, force, v0 + half_dt * k2v, th0 + half_dt * k2th,
+				w0 + half_dt * k2w)!
+			k4x, k4v, k4th, k4w := cartpole_deriv_4(c.mc, c.mp, c.length, c.gravity,
+				c.pole_inertia_factor, force, v0 + dt * k3v, th0 + dt * k3th, w0 + dt * k3w)!
+			h6 := dt / 6.0
+			nx = x0 + h6 * (k1x + 2.0 * k2x + 2.0 * k3x + k4x)
+			nv = v0 + h6 * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
+			nth = th0 + h6 * (k1th + 2.0 * k2th + 2.0 * k3th + k4th)
+			nw = w0 + h6 * (k1w + 2.0 * k2w + 2.0 * k3w + k4w)
+		}
+		.semi_implicit_euler {
+			_, d1v, _, d1w := cartpole_deriv_4(c.mc, c.mp, c.length, c.gravity,
+				c.pole_inertia_factor, force, v0, th0, w0)!
+			nv = v0 + dt * d1v
+			nw = w0 + dt * d1w
+			if !math.is_finite(nv) || !math.is_finite(nw) {
+				return error('physics: semi_implicit_euler_step produced non-finite velocity')
+			}
+			d2x, _, d2th, _ := cartpole_deriv_4(c.mc, c.mp, c.length, c.gravity,
+				c.pole_inertia_factor, force, nv, th0, nw)!
+			nx = x0 + dt * d2x
+			nth = th0 + dt * d2th
+		}
+	}
+	if !math.is_finite(nx) || !math.is_finite(nv) || !math.is_finite(nth) || !math.is_finite(nw) {
+		return error('physics: CartPole step produced non-finite state')
+	}
+	c.x = nx
+	c.x_dot = nv
+	c.theta = nth
+	c.theta_dot = nw
 	c.t += dt
 }
 
@@ -398,21 +465,49 @@ pub fn (mut r DifferentialDriveRobot) step_velocity(v_cmd f64, omega_cmd f64, dt
 	if r.wheel_base <= 0.0 || r.wheel_radius <= 0.0 {
 		return error('physics: wheel_base and wheel_radius must be positive')
 	}
+	if !math.is_finite(dt) || dt <= 0.0 {
+		return error('physics: dt must be finite and strictly positive')
+	}
+	if !math.is_finite(r.t) || !math.is_finite(r.x) || !math.is_finite(r.y)
+		|| !math.is_finite(r.theta) {
+		return error('physics: state contains non-finite value')
+	}
 	r.v = v_cmd
 	r.omega = omega_cmd
-	state := [r.x, r.y, r.theta]
-	deriv := fn [v_cmd, omega_cmd] (_ f64, s []f64) ![]f64 {
-		return [v_cmd * math.cos(s[2]), v_cmd * math.sin(s[2]), omega_cmd]
-	}
-	next := match kind {
-		.rk4 { rk4_step(state, r.t, dt, deriv)! }
+	x0 := r.x
+	y0 := r.y
+	th0 := r.theta
+	mut nx := 0.0
+	mut ny := 0.0
+	mut nth := 0.0
+	match kind {
+		.rk4 {
+			half_dt := 0.5 * dt
+			k1x := v_cmd * math.cos(th0)
+			k1y := v_cmd * math.sin(th0)
+			th2 := th0 + half_dt * omega_cmd
+			k2x := v_cmd * math.cos(th2)
+			k2y := v_cmd * math.sin(th2)
+			th4 := th0 + dt * omega_cmd
+			k4x := v_cmd * math.cos(th4)
+			k4y := v_cmd * math.sin(th4)
+			h6 := dt / 6.0
+			nx = x0 + h6 * (k1x + 4.0 * k2x + k4x)
+			ny = y0 + h6 * (k1y + 4.0 * k2y + k4y)
+			nth = th0 + dt * omega_cmd
+		}
 		.semi_implicit_euler {
-			semi_implicit_euler_step(state, r.t, dt, [0, 1, 2], []int{}, deriv)!
+			nx = x0 + dt * v_cmd * math.cos(th0)
+			ny = y0 + dt * v_cmd * math.sin(th0)
+			nth = th0 + dt * omega_cmd
 		}
 	}
-	r.x = next[0]
-	r.y = next[1]
-	r.theta = next[2]
+	if !math.is_finite(nx) || !math.is_finite(ny) || !math.is_finite(nth) {
+		return error('physics: DifferentialDriveRobot step produced non-finite state')
+	}
+	r.x = nx
+	r.y = ny
+	r.theta = nth
 	r.t += dt
 }
 
