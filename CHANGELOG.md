@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-02
+
+### Added
+- `rl/arena_rollout.c.v`: Adopted V stdlib `vlib/arena` via `rl.RolloutScratch`
+  (`step`, `temp_step`, `reset`, `used`, `capacity`, `owns`, `free`) for
+  bounded-memory RL episode rollouts (#22).
+
+### Chore
+- Updated `vlang/setup-v` CI workflow pin to `b3b98e3` (#20).
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
